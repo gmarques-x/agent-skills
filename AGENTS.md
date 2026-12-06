@@ -4,7 +4,7 @@
 Standalone, portable AI agent toolkit (`SKILL.md` skills, global rules, subagents, and `impeccable` hooks) with a non-destructive multi-agent installer for Antigravity/Gemini (`~/.gemini`), Claude Code (`~/.claude`), and Codex (`~/.agents`, `~/.codex`).
 
 - Entrypoints: `install.sh`, `bin/config-merge.py`, `bin/agent-skills-doctor`, `bin/install-tui.py`
-- Content: `skills/` (19 portable skills), `agents/` (3 subagents), `rules/` (2 global rules), `hooks/` (2 hook snippets)
+- Content: `skills/` (21 portable skills), `agents/` (3 subagents), `rules/` (2 global rules), `hooks/` (2 hook snippets)
 - Bonding seam: registers `~/.config/dotfiles/doctor.d/agent-skills` for `dotfiles` (`dots-doctor`)
 
 ## Commands

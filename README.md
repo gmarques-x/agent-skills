@@ -4,7 +4,7 @@ Portable AI agent skills (`SKILL.md`), global Definition of Done rules, subagent
 
 ## What's Included
 
-- **`skills/` (19 portable skills):** `deep-debug`, `deep-research`, `enhance-prompt`, `gemini-frontend-design`, `impeccable`, `pixelcore`, `pixelfx`, `repo-agents-init`, `review`, `rex`, `stitch-extract-design-md`, `swarm-playbook`, and 7 `threejs-*` game development skills.
+- **`skills/` (21 portable skills):** `asset-gen` (Godogen), `deep-debug`, `deep-research`, `engine-guide` (Godogen), `enhance-prompt`, `gemini-frontend-design`, `impeccable`, `pixelcore`, `pixelfx`, `repo-agents-init`, `review`, `rex`, `stitch-extract-design-md`, `swarm-playbook`, and 7 `threejs-*` game development skills.
 - **`agents/` (3 portable subagents):** `codebase-mapper.md`, `investigator.md`, `verifier.md`.
 - **`rules/`:** `definition-of-done.md` (4-step diff review, selective Claude routing, quota fallback, scannable formatting) and `gemini-defaults.md`.
 - **`hooks/`:** `impeccable` UI-check hook definitions for Antigravity/Gemini (`gemini-impeccable.json`) and Claude Code (`claude-impeccable.json`).
