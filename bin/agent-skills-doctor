@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Read-only health check for agent-skills (standalone or via ~/.config/dotfiles/doctor.d/).
+set -uo pipefail
+
+# Resolve repo root even when invoked through ~/.config/dotfiles/doctor.d/agent-skills symlink.
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+while [ -L "$SCRIPT_PATH" ]; do
+  LINK_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+  SCRIPT_PATH="$(readlink "$SCRIPT_PATH")"
+  case "$SCRIPT_PATH" in
+    /*) ;;
+    *) SCRIPT_PATH="$LINK_DIR/$SCRIPT_PATH" ;;
+  esac
+done
+REPO_DIR="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
+
+if [ -t 1 ]; then
+  B=$'\033[1m' DIM=$'\033[2m' G=$'\033[32m' Y=$'\033[33m' C=$'\033[36m' N=$'\033[0m'
+else
+  B="" DIM="" G="" Y="" C="" N=""
+fi
+
+OK_N=0
+WARN_N=0
+
+ok()   { OK_N=$((OK_N + 1)); printf '  %s✓%s %s\n' "$G" "$N" "$1"; }
+warn() { WARN_N=$((WARN_N + 1)); printf '  %s!%s %s\n' "$Y" "$N" "$1"; }
+info() { printf '  %s·%s %s\n' "$DIM" "$N" "$1"; }
+
+pretty() { printf '%s' "${1/#"$HOME"/\~}"; }
+
+check_skills_dir() {
+  local label="$1" dir="$2"
+  if [ -L "$dir" ]; then
+    warn "$label: $(pretty "$dir") is a legacy directory symlink (expected per-skill symlinks)"
+    return
+  fi
+  if [ ! -d "$dir" ]; then
+    warn "$label: $(pretty "$dir") missing"
+    return
+  fi
+  local linked=0 broken=0 total=0 skill name dest
+  for skill in "$REPO_DIR"/skills/*/; do
+    [ -d "$skill" ] || continue
+    total=$((total + 1))
+    name="$(basename "$skill")"
+    dest="$dir/$name"
+    if [ -L "$dest" ]; then
+      if [ -d "$dest" ] && [ "$dest" -ef "$skill" ]; then
+        linked=$((linked + 1))
+      else
+        broken=$((broken + 1))
+      fi
+    fi
+  done
+  if [ "$broken" -gt 0 ]; then
+    warn "$label: $broken broken/mismatched skill symlink(s) in $(pretty "$dir")"
+  elif [ "$linked" -eq 0 ]; then
+    warn "$label: 0/$total agent-skills linked in $(pretty "$dir")"
+  else
+    ok "$label: $linked/$total skills linked in $(pretty "$dir")"
+  fi
+}
+
+check_agents_dir() {
+  local label="$1" dir="$2"
+  if [ -L "$dir" ]; then
+    warn "$label: $(pretty "$dir") is a directory symlink (expected per-file symlinks)"
+    return
+  fi
+  local linked=0 total=0 f name dest
+  for f in "$REPO_DIR"/agents/*.md; do
+    [ -f "$f" ] || continue
+    total=$((total + 1))
+    name="$(basename "$f")"
+    dest="$dir/$name"
+    if [ -L "$dest" ] && [ "$dest" -ef "$f" ]; then
+      linked=$((linked + 1))
+    fi
+  done
+  if [ "$linked" -eq "$total" ] && [ "$total" -gt 0 ]; then
+    ok "$label: $linked/$total subagents linked"
+  else
+    warn "$label: $linked/$total subagents linked in $(pretty "$dir")"
+  fi
+}
+
+check_marked_block() {
+  local label="$1" file="$2"
+  if [ -L "$file" ]; then
+    warn "$label: $(pretty "$file") is a legacy symlink (run agent-skills/install.sh to migrate)"
+  elif [ -f "$file" ] && grep -q '<!-- BEGIN:agent-skills -->' "$file" && grep -q '<!-- END:agent-skills -->' "$file"; then
+    ok "$label: marked block present in $(pretty "$file")"
+  else
+    warn "$label: agent-skills marked block missing in $(pretty "$file")"
+  fi
+}
+
+printf '%sagent-skills%s (%s)\n' "$B$C" "$N" "$(pretty "$REPO_DIR")"
+
+DETECTED=0
+
+# Antigravity / Gemini
+if [ -d "$HOME/.gemini" ]; then
+  DETECTED=$((DETECTED + 1))
+  check_skills_dir "Gemini" "$HOME/.gemini/config/skills"
+  check_agents_dir "Gemini" "$HOME/.gemini/config/agents"
+  rule_dest="$HOME/.gemini/config/rules/definition-of-done.md"
+  if [ -L "$rule_dest" ] && [ "$rule_dest" -ef "$REPO_DIR/rules/definition-of-done.md" ]; then
+    ok "Gemini: definition-of-done.md rule linked"
+  else
+    warn "Gemini: $(pretty "$rule_dest") missing or not linked"
+  fi
+  check_marked_block "Gemini" "$HOME/.gemini/GEMINI.md"
+  hooks_file="$HOME/.gemini/config/hooks.json"
+  if [ -f "$hooks_file" ] && python3 -B -c '
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if isinstance(d, dict) and "impeccable" in d else 1)
+' "$hooks_file" 2>/dev/null; then
+    ok "Gemini: impeccable hook merged in ~/.gemini/config/hooks.json"
+  else
+    warn "Gemini: impeccable hook missing in ~/.gemini/config/hooks.json"
+  fi
+fi
+
+# Claude Code
+if [ -d "$HOME/.claude" ]; then
+  DETECTED=$((DETECTED + 1))
+  check_skills_dir "Claude" "$HOME/.claude/skills"
+  check_agents_dir "Claude" "$HOME/.claude/agents"
+  check_marked_block "Claude" "$HOME/.claude/CLAUDE.md"
+  settings_file="$HOME/.claude/settings.json"
+  if [ -f "$settings_file" ] && python3 -B -c '
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+hooks = d.get("hooks", {}) if isinstance(d, dict) else {}
+found = any(
+    "skills/impeccable/scripts/impeccable" in (h.get("command", "") if isinstance(h, dict) else "")
+    for ev in hooks.values() if isinstance(ev, list)
+    for e in ev if isinstance(e, dict)
+    for h in (e.get("hooks", []) if isinstance(e.get("hooks"), list) else [e])
+)
+sys.exit(0 if found else 1)
+' "$settings_file" 2>/dev/null; then
+    ok "Claude: impeccable hooks merged in ~/.claude/settings.json"
+  else
+    warn "Claude: impeccable hooks missing in ~/.claude/settings.json"
+  fi
+fi
+
+# Codex
+if [ -d "$HOME/.codex" ] || [ -d "$HOME/.agents/skills" ]; then
+  DETECTED=$((DETECTED + 1))
+  check_skills_dir "Codex" "$HOME/.agents/skills"
+  check_marked_block "Codex" "$HOME/.codex/AGENTS.md"
+fi
+
+if [ "$DETECTED" -eq 0 ]; then
+  info "No AI agent directories detected (~/.gemini, ~/.claude, ~/.codex)"
+fi
+
+if [ "$WARN_N" -gt 0 ]; then
+  exit 1
+fi
+exit 0
