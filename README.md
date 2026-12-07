@@ -4,7 +4,7 @@ Portable AI agent skills (`SKILL.md`), global Definition of Done rules, subagent
 
 ## What's Included
 
-- **`skills/` (21 portable skills):** `asset-gen` (Godogen), `deep-debug`, `deep-research`, `engine-guide` (Godogen), `enhance-prompt`, `gemini-frontend-design`, `impeccable`, `pixelcore`, `pixelfx`, `repo-agents-init`, `review`, `rex`, `stitch-extract-design-md`, `swarm-playbook`, and 7 `threejs-*` game development skills.
+- **`skills/` (27 portable skills):** `asset-gen` (Godogen), `break-ui` (Emil Kowalski), `deep-debug`, `deep-research`, `emil-design-eng` (Emil Kowalski), `engine-guide` (Godogen), `enhance-prompt`, `fix-layout-shift` (Emil Kowalski), `gemini-frontend-design`, `gestures` (Emil Kowalski), `impeccable`, `learn-taste` (Emil Kowalski), `mobile-native` (Emil Kowalski), `pixelcore`, `pixelfx`, `repo-agents-init`, `review`, `rex`, `stitch-extract-design-md`, `swarm-playbook`, and 7 `threejs-*` game development skills.
 - **`agents/` (3 portable subagents):** `codebase-mapper.md`, `investigator.md`, `verifier.md`.
 - **`rules/`:** `definition-of-done.md` (4-step diff review, selective Claude routing, quota fallback, scannable formatting) and `gemini-defaults.md`.
 - **`hooks/`:** `impeccable` UI-check hook definitions for Antigravity/Gemini (`gemini-impeccable.json`) and Claude Code (`claude-impeccable.json`).

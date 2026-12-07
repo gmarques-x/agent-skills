@@ -48,18 +48,22 @@ assert_false "~/.gemini/config/agents is a real dir (not symlink)" test -L "$H1/
 assert_false "~/.claude/agents is a real dir (not symlink)" test -L "$H1/.claude/agents"
 
 SKILL_COUNT="$(find "$REPO_DIR/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
-assert_eq "Repository contains 21 portable skills" "$SKILL_COUNT" "21"
+assert_eq "Repository contains 27 portable skills" "$SKILL_COUNT" "27"
 assert_false "adr is NOT in agent-skills" test -e "$REPO_DIR/skills/adr"
 assert_false "wrap is NOT in agent-skills" test -e "$REPO_DIR/skills/wrap"
 assert_true "rex skill is present in agent-skills" test -f "$REPO_DIR/skills/rex/SKILL.md"
 assert_true "engine-guide skill (godogen) is present in agent-skills" test -f "$REPO_DIR/skills/engine-guide/SKILL.md"
 assert_true "asset-gen skill (godogen) is present in agent-skills" test -f "$REPO_DIR/skills/asset-gen/SKILL.md"
+for emil_skill in emil-design-eng mobile-native gestures break-ui fix-layout-shift learn-taste; do
+  assert_true "$emil_skill skill (emilkowalski) is present in agent-skills" test -f "$REPO_DIR/skills/$emil_skill/SKILL.md"
+done
 
 for dir in "$H1/.gemini/config/skills" "$H1/.claude/skills" "$H1/.agents/skills"; do
   cnt="$(find "$dir" -mindepth 1 -maxdepth 1 -type l | wc -l | tr -d ' ')"
-  assert_eq "21 per-skill symlinks in ${dir#"$H1"/}" "$cnt" "21"
+  assert_eq "27 per-skill symlinks in ${dir#"$H1"/}" "$cnt" "27"
   assert_true "rex symlink resolves in ${dir#"$H1"/}" test -f "$dir/rex/SKILL.md"
   assert_true "impeccable symlink resolves in ${dir#"$H1"/}" test -f "$dir/impeccable/SKILL.md"
+  assert_true "emil-design-eng symlink resolves in ${dir#"$H1"/}" test -f "$dir/emil-design-eng/SKILL.md"
 done
 
 for ag in codebase-mapper.md investigator.md verifier.md; do
