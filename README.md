@@ -1,8 +1,10 @@
 # agent-skills
 
-Lean, non-destructive multi-agent skill installer for **Antigravity / Gemini**, **Claude Code**, and **Codex**.
+Lean, non-destructive, **skills-only** multi-agent skill installer for **Antigravity / Gemini**, **Claude Code**, and **Codex**.
 
-Bundles the official [Google Gemini Demolab](https://github.com/google-gemini/demolab) skills alongside two lightweight, non-overlapping workflow and UI QA skills—**skills only** (never touches `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `hooks.json`, or `settings.json`).
+Bundles the official [Google Gemini Demolab](https://github.com/google-gemini/demolab) skills alongside lightweight workflow and UI QA skills without ever touching global agent configs (`GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `hooks.json`, or `settings.json`).
+
+Related: [gmarques-x/dotfiles](https://github.com/gmarques-x/dotfiles) (shares `bin/install-tui.py` Zen TUI and integrates via `~/.config/dotfiles/doctor.d/agent-skills`).
 
 ## Included Skills (5)
 
@@ -14,7 +16,25 @@ Bundles the official [Google Gemini Demolab](https://github.com/google-gemini/de
 | `repo-agents-init` | Local | MIT | Scaffolds compact, swarm-ready root `AGENTS.md` files |
 | `break-ui` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT | Adversarial UI stress-testing checklist for edge cases and overflow |
 
-See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) and each skill's `LICENSE` file for full attribution.
+See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) and each skill's `LICENSE` / `LICENSE.md` file for full attribution.
+
+## Install Targets & Coexistence Model
+
+```mermaid
+flowchart LR
+    Repo["~/Developer/agent-skills/skills/name"] --> G["~/.gemini/config/skills/name"]
+    Repo --> C["~/.claude/skills/name"]
+    Repo --> X["~/.agents/skills/name"]
+    Doc["bin/agent-skills-doctor"] --> D["~/.config/dotfiles/doctor.d/agent-skills"]
+```
+
+- **Per-skill symlinks only:** Never symlinks the parent `skills/` directory, so sibling toolkits and user-authored skills coexist cleanly:
+  - **Antigravity / Gemini:** `~/.gemini/config/skills/<skill>`
+  - **Claude Code:** `~/.claude/skills/<skill>`
+  - **Codex:** `~/.agents/skills/<skill>`
+  - **Dotfiles health check:** `~/.config/dotfiles/doctor.d/agent-skills` → `bin/agent-skills-doctor`
+- **Safe migration & backups:** If a legacy whole-directory symlink is found at a target `skills/` path (absolute or relative), it is converted to a real directory while preserving existing sibling entries. Any colliding non-owned file or symlink is backed up under `${XDG_STATE_HOME:-~/.local/state}/agent-skills/backup/<timestamp>/`.
+- **Clean `--uninstall`:** Removes only skill symlinks and the doctor hook owned by `agent-skills`.
 
 ## Quick Start
 
@@ -35,34 +55,43 @@ cd ~/Developer/agent-skills
 ./install.sh --demo                                   # Preview the Zen TUI without touching your system
 ```
 
-## Install Targets & Non-Destructive Coexistence
-
-`install.sh` creates **per-skill symlinks only** and never mutates your global rules, hooks, or sibling toolkits:
-
-- **Antigravity / Gemini:** `~/.gemini/config/skills/<skill>`
-- **Claude Code:** `~/.claude/skills/<skill>`
-- **Codex:** `~/.agents/skills/<skill>`
-- **Dotfiles health check:** `~/.config/dotfiles/doctor.d/agent-skills` -> `bin/agent-skills-doctor`
-
-If a legacy whole-directory symlink is found at a target `skills/` path (absolute or relative), it is safely converted to a real directory while preserving existing sibling entries. Any colliding non-owned file or symlink is backed up under `${XDG_STATE_HOME:-~/.local/state}/agent-skills/backup/`.
-
 ## Updating Google Demolab Skills
 
 ```bash
 # Preview upstream sync without modifying files
 ./bin/sync-demolab --dry-run
 
-# Pull latest Google Gemini demolab skills and inspect diff before committing
+# Pull latest Google Gemini demolab skills (+ LICENSE) and inspect diff before committing
 ./bin/sync-demolab
 git diff
 ```
+
+## Repository Layout
+
+- `install.sh` — interactive Zen TUI / plain CLI installer and `--uninstall` entrypoint
+- `bin/install-tui.py` — vendored zero-dependency Python 3.9+ stdlib Zen TUI
+- `bin/agent-skills-doctor` — read-only health check across `~/.gemini`, `~/.claude`, and `~/.codex`
+- `bin/sync-demolab` — upstream sync script for Google Gemini Demolab skills
+- `skills/` — 5 portable skills, each self-contained with its own `SKILL.md` and license
+- `tests/install.test.sh` — sandboxed temp-`$HOME` test suite
+- `THIRD_PARTY_NOTICES.md` — upstream license and attribution notices
 
 ## Health Check & Tests
 
 ```bash
 # Run read-only health check
-./bin/agent-skills-doctor
+bash bin/agent-skills-doctor
 
 # Run automated sandboxed test suite (uses a temp $HOME; never touches live configs)
 bash tests/install.test.sh
+
+# Syntax-check shell and Python scripts
+bash -n install.sh bin/agent-skills-doctor bin/sync-demolab tests/install.test.sh && python3 -m py_compile bin/install-tui.py
 ```
+
+## Guardrails
+
+- Never symlink parent `skills/` directories—always create per-skill symlinks.
+- Never touch global agent config files (`GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `hooks.json`, `settings.json`).
+- Never commit `.env*`, API keys, tokens, private keys, or hardcoded personal paths—this repository is public.
+- Retain every vendored third-party skill's license file and attribution in `THIRD_PARTY_NOTICES.md`.
