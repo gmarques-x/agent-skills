@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Sync vendored Google Gemini demolab skills into skills/ for reviewable commits.
+#
+# Usage:
+#   ./bin/sync-demolab [--ref <branch|tag>] [--repo <url>] [--dry-run]
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UPSTREAM_URL="https://github.com/google-gemini/demolab.git"
+UPSTREAM_REF="main"
+DRY_RUN=0
+
+DEMOLAB_SKILLS=(
+  "deep-research"
+  "gemini-frontend-design"
+  "nano-banana-parallax"
+)
+
+usage() {
+  cat <<'EOF'
+Usage: bin/sync-demolab [OPTIONS]
+
+Fetch the latest Google Gemini demolab skills (deep-research,
+gemini-frontend-design, nano-banana-parallax) and their Apache-2.0 LICENSE
+into skills/ so changes can be inspected with `git diff` before committing.
+
+Options:
+  --ref REF     Git branch or tag to sync (default: main)
+  --repo URL    Override upstream git URL (default: google-gemini/demolab)
+  --dry-run     Fetch and show what would change without modifying skills/
+  -h, --help    Show this help
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      ;;
+    --ref)
+      shift
+      [ "$#" -gt 0 ] || { printf 'sync-demolab: --ref requires a value\n' >&2; exit 2; }
+      UPSTREAM_REF="$1"
+      ;;
+    --ref=*)
+      UPSTREAM_REF="${1#--ref=}"
+      ;;
+    --repo)
+      shift
+      [ "$#" -gt 0 ] || { printf 'sync-demolab: --repo requires a value\n' >&2; exit 2; }
+      UPSTREAM_URL="$1"
+      ;;
+    --repo=*)
+      UPSTREAM_URL="${1#--repo=}"
+      ;;
+    *)
+      printf 'sync-demolab: unknown option: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+command -v git >/dev/null 2>&1 || { printf 'sync-demolab: git is required\n' >&2; exit 1; }
+
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sync-demolab.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+CLONE_DIR="$TMP_DIR/demolab"
+printf 'Fetching %s (%s)...\n' "$UPSTREAM_URL" "$UPSTREAM_REF"
+git clone --depth 1 --branch "$UPSTREAM_REF" --quiet "$UPSTREAM_URL" "$CLONE_DIR"
+UPSTREAM_SHA="$(git -C "$CLONE_DIR" rev-parse --short HEAD)"
+printf 'Upstream HEAD: %s\n' "$UPSTREAM_SHA"
+
+# Validate upstream layout before touching the working tree.
+[ -f "$CLONE_DIR/LICENSE" ] || { printf 'sync-demolab: upstream LICENSE missing\n' >&2; exit 1; }
+for skill in "${DEMOLAB_SKILLS[@]}"; do
+  if [ ! -f "$CLONE_DIR/skills/$skill/SKILL.md" ]; then
+    printf 'sync-demolab: upstream skills/%s/SKILL.md not found\n' "$skill" >&2
+    exit 1
+  fi
+done
+
+for skill in "${DEMOLAB_SKILLS[@]}"; do
+  src="$CLONE_DIR/skills/$skill"
+  dest="$REPO_DIR/skills/$skill"
+  if [ "$DRY_RUN" = 1 ]; then
+    printf '[dry-run] would sync skills/%s (from %s@%s)\n' "$skill" "$UPSTREAM_REF" "$UPSTREAM_SHA"
+    continue
+  fi
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  cp -R "$src"/. "$dest"/
+  rm -rf "$dest/node_modules" "$dest/scripts/node_modules"
+  cp "$CLONE_DIR/LICENSE" "$dest/LICENSE"
+  printf 'Synced skills/%s (+ LICENSE)\n' "$skill"
+done
+
+if [ "$DRY_RUN" = 1 ]; then
+  printf '\nDry run complete; no files modified.\n'
+else
+  printf '\nDone (upstream %s@%s). Review changes with:\n  git status --short && git diff\n' "$UPSTREAM_REF" "$UPSTREAM_SHA"
+fi
